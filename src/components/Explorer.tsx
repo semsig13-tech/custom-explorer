@@ -26,6 +26,7 @@ export interface ExplorerOptions {
   folderDefaultState: "collapsed" | "open";
   folderClickBehavior: "collapse" | "link";
   useSavedState: boolean;
+  hiddenFolders?: string[];
   sortFn?: (a: FileTrieNode, b: FileTrieNode) => number;
   filterFn?: (node: FileTrieNode) => boolean;
   mapFn?: (node: FileTrieNode) => FileTrieNode;
@@ -55,6 +56,7 @@ const defaultOptions: ExplorerOptions = {
   folderDefaultState: "collapsed",
   folderClickBehavior: "link",
   useSavedState: true,
+  hiddenFolders: [],
   mapFn: (node: FileTrieNode) => node,
   sortFn: defaultSortFn,
   filterFn: (node: FileTrieNode) => node.slugSegment !== "tags",
@@ -118,6 +120,7 @@ export default ((userOpts?: Partial<ExplorerOptions>) => {
         data-collapsed={opts.folderDefaultState}
         data-savestate={opts.useSavedState}
         data-order-map={JSON.stringify(orderMap)}
+        data-hidden-folders={JSON.stringify(opts.hiddenFolders ?? [])}
       >
         <button
           type="button"
