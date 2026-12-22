@@ -536,6 +536,14 @@ async function setupExplorer(event) {
         );
       }
 
+      // A page can request an initially expanded tree without changing
+      // the saved-state behavior of the regular sidebar explorer.
+      if (explorer.dataset.collapsed === "open") {
+        trie.map((node) => {
+          if (node.isFolder) savedState[node.slug] = false;
+        });
+      }
+
       trie.children.forEach((child) => {
         renderTree(
           child,
