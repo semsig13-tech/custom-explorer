@@ -94,7 +94,8 @@
     "defaultOptions": {
       "folderDefaultState": "collapsed",
       "folderClickBehavior": "link",
-      "useSavedState": true
+      "useSavedState": true,
+      "hiddenFolders": []
     },
     "components": {
       "Explorer": {
@@ -123,6 +124,10 @@
       },
       "useSavedState": {
         "type": "boolean"
+      },
+      "hiddenFolders": {
+        "type": "array",
+        "items": { "type": "string" }
       }
     }
   },
