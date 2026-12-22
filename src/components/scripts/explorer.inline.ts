@@ -79,6 +79,8 @@ class FileTrieNode {
   filter(filterFn) {
     this.children = this.children.filter(filterFn);
     this.children.forEach((child) => child.filter(filterFn));
+    // Remove empty structural folders left behind after archived versions are filtered.
+    this.children = this.children.filter((child) => !child.isFolder || child.data || child.children.length > 0);
   }
 
   map(mapFn) {
@@ -211,8 +213,12 @@ const defaultSortFn = (a, b) => {
 // Ordinary draft pages are excluded from the tree.
 const defaultFilterFn = (node) => {
   if (node.slugSegment === "tags") return false;
+  if (node.data?.frontmatter?.draft === true) return false;
+  // Archived document revisions stay reachable from the version selector,
+  // but do not appear as separate entries in the main explorer.
+  if (node.data?.frontmatter?.["tdoc-version-status"] === "archived") return false;
   if (node.isFolder) return true;
-  return node.data?.frontmatter?.draft !== true;
+  return true;
 };
 
 function processTrie(trie, sortFn, filterFn, mapFn) {
@@ -228,12 +234,30 @@ function renderTree(
   currentSlug,
   folderBehavior,
   savedState,
+  hiddenFolders,
 ) {
   const folderTemplate = document.getElementById("template-folder");
   const fileTemplate = document.getElementById("template-file");
 
   if (!folderTemplate || !fileTemplate) {
     console.error("[custom-explorer] Не найдены шаблоны Quartz Explorer");
+    return;
+  }
+
+  if (node.isFolder && hiddenFolders.has(normalizeFolderPath(node.slug))) {
+    // Hide the folder row, but promote its index page and descendants so
+    // every document remains directly reachable from the explorer.
+    if (node.data && node.data.frontmatter?.draft !== true) {
+      const indexClone = fileTemplate.content.cloneNode(true);
+      const indexLink = indexClone.querySelector("a");
+      if (indexLink) {
+        indexLink.href = resolveBasePath(simplifySlug(node.slug) || "");
+        indexLink.textContent = node.displayName || node.slugSegment;
+        if (simplifySlug(node.slug) === currentSlug) indexLink.classList.add("active", "is-active");
+      }
+      container.appendChild(indexClone);
+    }
+    node.children.forEach((child) => renderTree(child, container, currentSlug, folderBehavior, savedState, hiddenFolders));
     return;
   }
 
@@ -290,6 +314,7 @@ function renderTree(
           currentSlug,
           folderBehavior,
           savedState,
+          hiddenFolders,
         );
       });
     }
@@ -520,6 +545,16 @@ async function setupExplorer(event) {
       ul.replaceChildren();
 
       const savedState = {};
+      let hiddenFolders = new Set();
+      try {
+        hiddenFolders = new Set(
+          JSON.parse(explorer.dataset.hiddenFolders || "[]")
+            .map(normalizeFolderPath)
+            .filter(Boolean),
+        );
+      } catch (error) {
+        console.warn("[custom-explorer] Ошибка чтения hidden-folders:", error);
+      }
 
       try {
         if (explorer.dataset.savestate !== "false") {
@@ -551,6 +586,7 @@ async function setupExplorer(event) {
           currentSlug,
           explorer.dataset.behavior || "link",
           savedState,
+          hiddenFolders,
         );
       });
 
