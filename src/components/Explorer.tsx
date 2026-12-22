@@ -69,6 +69,13 @@ function concatenateResources(...resources: (string | undefined)[]): string {
   return resources.filter((r): r is string => !!r).join("\n");
 }
 
+function buildArchivedSlugs(allFiles: any[]): string[] {
+  return allFiles
+    .filter((file: any) => file.frontmatter?.["tdoc-version-status"] === "archived")
+    .map((file: any) => String(file.slug ?? ""))
+    .filter(Boolean);
+}
+
 function buildOrderMap(allFiles: any[]) {
   return allFiles.reduce(
     (
@@ -112,6 +119,7 @@ export default ((userOpts?: Partial<ExplorerOptions>) => {
     const locale = cfg?.locale ?? "en-US";
     const title = opts.title ?? i18n(locale).components.explorer.title;
     const orderMap = buildOrderMap(props.allFiles ?? []);
+    const archivedSlugs = buildArchivedSlugs(props.allFiles ?? []);
 
     return (
       <div
@@ -121,6 +129,7 @@ export default ((userOpts?: Partial<ExplorerOptions>) => {
         data-savestate={opts.useSavedState}
         data-order-map={JSON.stringify(orderMap)}
         data-hidden-folders={JSON.stringify(opts.hiddenFolders ?? [])}
+        data-archived-slugs={JSON.stringify(archivedSlugs)}
       >
         <button
           type="button"
