@@ -214,10 +214,9 @@ const defaultSortFn = (a, b) => {
 const defaultFilterFn = (node) => {
   if (node.slugSegment === "tags") return false;
   if (node.data?.frontmatter?.draft === true) return false;
-  // Archived document revisions stay reachable from the version selector,
-  // but do not appear as separate entries in the main explorer.
-  if (node.data?.frontmatter?.["tdoc-version-status"] === "archived") return false;
-  if (node.isFolder) return true;
+  // Archive status is injected from Quartz allFiles at build time because
+  // contentIndex.json intentionally omits frontmatter.
+  if (node.isArchived) return false;
   return true;
 };
 
@@ -543,6 +542,22 @@ async function setupExplorer(event) {
       if (!ul) continue;
 
       ul.replaceChildren();
+
+      const archivedSlugs = new Set();
+      try {
+        archivedSlugs.clear();
+        JSON.parse(explorer.dataset.archivedSlugs || "[]")
+          .map(normalizeFolderPath)
+          .filter(Boolean)
+          .forEach((slug) => archivedSlugs.add(slug));
+      } catch (error) {
+        console.warn("[custom-explorer] Ошибка чтения archived-slugs:", error);
+      }
+
+      trie.map((node) => {
+        const candidates = [node.slug, node.data?.slug, node.slugSegments.join("/")];
+        node.isArchived = candidates.some((candidate) => archivedSlugs.has(normalizeFolderPath(candidate)));
+      });
 
       const savedState = {};
       let hiddenFolders = new Set();
