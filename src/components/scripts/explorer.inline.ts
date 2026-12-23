@@ -249,7 +249,24 @@ function renderTree(
     return;
   }
 
-  if (node.isFolder) {
+  // A folder may also have an index.md page. If filtering (for example,
+  // archived document revisions) removes all descendants, render that index
+  // page as a regular document instead of an empty folder.
+  if (node.isFolder && node.children.length === 0 && node.data) {
+    const clone = fileTemplate.content.cloneNode(true);
+    const link = clone.querySelector("a");
+
+    if (link) {
+      link.href = resolveBasePath(node.data.slug || node.slug);
+      link.textContent = node.displayName || node.slugSegment;
+
+      if ((node.data.slug || node.slug) === currentSlug) {
+        link.classList.add("active", "is-active");
+      }
+    }
+
+    container.appendChild(clone);
+  } else if (node.isFolder) {
     const clone = folderTemplate.content.cloneNode(true);
     const folderContainer = clone.querySelector(".folder-container");
     const folderButton = clone.querySelector(".folder-button");
