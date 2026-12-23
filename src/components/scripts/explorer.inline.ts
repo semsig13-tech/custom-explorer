@@ -214,9 +214,6 @@ const defaultSortFn = (a, b) => {
 const defaultFilterFn = (node) => {
   if (node.slugSegment === "tags") return false;
   if (node.data?.frontmatter?.draft === true) return false;
-  // Archive status is injected from Quartz allFiles at build time because
-  // contentIndex.json intentionally omits frontmatter.
-  if (node.isArchived) return false;
   return true;
 };
 
@@ -493,7 +490,23 @@ async function setupExplorer(event) {
       .replace(/\/$/, "");
 
     for (const explorer of explorers) {
-      const trie = FileTrieNode.fromEntries(entries);
+      // Filter archived Markdown documents before building the tree.
+      // The decision is made per document slug, never from folder names.
+      const archivedSlugs = new Set();
+      try {
+        JSON.parse(explorer.dataset.archivedSlugs || "[]")
+          .map(normalizeFolderPath)
+          .filter(Boolean)
+          .forEach((slug) => archivedSlugs.add(slug));
+      } catch (error) {
+        console.warn("[custom-explorer] Ошибка чтения archived-slugs:", error);
+      }
+
+      const visibleEntries = entries.filter(([slug, entry]) => {
+        const documentSlug = normalizeFolderPath(entry.slug || slug);
+        return !archivedSlugs.has(documentSlug);
+      });
+      const trie = FileTrieNode.fromEntries(visibleEntries);
 
       let orderMap = {};
 
@@ -535,24 +548,8 @@ async function setupExplorer(event) {
         }
       });
 
-      // Mark archived pages before filtering; the default filter removes them
-      // recursively, leaving only the current revision in the explorer.
-      const archivedSlugs = new Set();
-      try {
-        JSON.parse(explorer.dataset.archivedSlugs || "[]")
-          .map(normalizeFolderPath)
-          .filter(Boolean)
-          .forEach((slug) => archivedSlugs.add(slug));
-      } catch (error) {
-        console.warn("[custom-explorer] Ошибка чтения archived-slugs:", error);
-      }
-
-      trie.map((node) => {
-        const candidates = [node.slug, node.data?.slug, node.slugSegments.join("/")];
-        node.isArchived = candidates.some((candidate) => archivedSlugs.has(normalizeFolderPath(candidate)));
-      });
-
-      // Sorting and filtering are recursive and now operate on version status.
+      // Only document entries are filtered above; structural folders are
+      // reconstructed from the remaining current documents.
       processTrie(
         trie,
         defaultSortFn,
