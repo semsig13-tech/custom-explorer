@@ -244,19 +244,8 @@ function renderTree(
   }
 
   if (node.isFolder && hiddenFolders.has(normalizeFolderPath(node.slug))) {
-    // Hide the folder row, but promote its index page and descendants so
-    // every document remains directly reachable from the explorer.
-    if (node.data && node.data.frontmatter?.draft !== true) {
-      const indexClone = fileTemplate.content.cloneNode(true);
-      const indexLink = indexClone.querySelector("a");
-      if (indexLink) {
-        indexLink.href = resolveBasePath(simplifySlug(node.slug) || "");
-        indexLink.textContent = node.displayName || node.slugSegment;
-        if (simplifySlug(node.slug) === currentSlug) indexLink.classList.add("active", "is-active");
-      }
-      container.appendChild(indexClone);
-    }
-    node.children.forEach((child) => renderTree(child, container, currentSlug, folderBehavior, savedState, hiddenFolders));
+    // Hide the folder and its complete subtree from the explorer.
+    // The pages remain part of the Quartz build and can still be opened by direct links.
     return;
   }
 
@@ -529,23 +518,10 @@ async function setupExplorer(event) {
         }
       });
 
-      // Sorting is recursive: it applies at every folder level.
-      processTrie(
-        trie,
-        defaultSortFn,
-        defaultFilterFn,
-        undefined,
-      );
-
-      const ul = explorer.querySelector(".explorer-ul");
-
-      if (!ul) continue;
-
-      ul.replaceChildren();
-
+      // Mark archived pages before filtering; the default filter removes them
+      // recursively, leaving only the current revision in the explorer.
       const archivedSlugs = new Set();
       try {
-        archivedSlugs.clear();
         JSON.parse(explorer.dataset.archivedSlugs || "[]")
           .map(normalizeFolderPath)
           .filter(Boolean)
@@ -558,6 +534,20 @@ async function setupExplorer(event) {
         const candidates = [node.slug, node.data?.slug, node.slugSegments.join("/")];
         node.isArchived = candidates.some((candidate) => archivedSlugs.has(normalizeFolderPath(candidate)));
       });
+
+      // Sorting and filtering are recursive and now operate on version status.
+      processTrie(
+        trie,
+        defaultSortFn,
+        defaultFilterFn,
+        undefined,
+      );
+
+      const ul = explorer.querySelector(".explorer-ul");
+
+      if (!ul) continue;
+
+      ul.replaceChildren();
 
       const savedState = {};
       let hiddenFolders = new Set();
